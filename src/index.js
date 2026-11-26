@@ -56,12 +56,13 @@ document.querySelector('#app').innerHTML = `
         <div class="feature-wrap"><div class="feature-label">02 / UNDERSTAND</div><article class="feature feature-lilac"><div class="feature-top"><span>02</span><span>↗</span></div><div class="markdown">${render('inspect')}</div><div class="feature-bottom">CONTEXT → CLARITY <span>+</span></div></article></div>
         <div class="feature-wrap"><div class="feature-label">03 / SOLVE</div><article class="feature feature-pink"><div class="feature-top"><span>03</span><span>↗</span></div><div class="markdown">${render('debug')}</div><div class="feature-bottom">ISSUE → INSIGHT <span>+</span></div></article></div>
       </div>
+      <div class="toolkit-quote markdown">${render('toolkit-quote')}</div>
     </section>
 
     <section class="compatibility shell" id="compatibility">
       <div class="section-heading"><span>02 / KUBECTL COMPATIBILITY</span><span class="heading-rule"></span><span>SEE IT IN ACTION</span></div>
       <div class="compatibility-inner">
-        <div class="compatibility-copy"><div class="markdown">${render('kubectl')}</div><a class="text-link" href="https://asciinema.org/a/aux78sH6tkcx1Cfa" target="_blank" rel="noopener noreferrer">Open recording on asciinema <i data-lucide="arrow-up-right"></i></a></div>
+        <div class="compatibility-copy"><div class="markdown">${render('kubectl')}</div><a class="text-link" href="https://asciinema.org/a/lDOvxUtaczJT0CaE" target="_blank" rel="noopener noreferrer">Open recording on asciinema <i data-lucide="arrow-up-right"></i></a></div>
         <div class="recording"><div class="recording-header"><span>NKUBE / LIVE RECORDING</span><span>ASCIINEMA</span></div><div id="asciinema-player"></div></div>
       </div>
     </section>

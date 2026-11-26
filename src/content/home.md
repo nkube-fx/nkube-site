@@ -40,6 +40,12 @@ Bring debugging closer to your cluster with a path to attaching your familiar .N
 
 `Connect` `Diagnose` `Debug`
 
+## toolkit-quote
+
+---
+
+> For the good old days of .NET: Nkube's developer experience is a tribute to the **Super-Duper-Happy-Path (SDHP)** ethos coined by Andreas Håkansson, Steven Robbins, and the [Nancy](https://github.com/NancyFx/Nancy/) contributors (as famously highlighted in [Visual Studio Magazine](https://visualstudiomagazine.com/articles/2013/03/01/simple-web-uis-with-the-nancy-framework.aspx))—where things just work out of the box with sensible defaults, while still letting you customize everything when you need to.
+
 ## kubectl
 
 ### Familiar commands. Native execution.

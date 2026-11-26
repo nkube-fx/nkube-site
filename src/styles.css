@@ -58,11 +58,16 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--green); outline
 .feature-top span:last-child { font-size: var(--font-base); }
 .feature h3 { margin-top: 24px; color: var(--accent); font: 700 var(--font-step-2) var(--mono); }
 .feature p { color: #d0d5cf; font-size: var(--font-base); line-height: 1.6; margin: 14px 0 0; }
-.feature p:last-child { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 20px; }
+.feature .markdown > p:has(> code) { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 20px; }
 .feature code { padding: 4px 8px; border: 1px solid var(--accent); border-radius: 20px; color: var(--ink); background: none; font: var(--font-base) var(--sans); }
+.toolkit-quote { max-width: 900px; margin: 42px auto 0; }
+.toolkit-quote blockquote { margin: 0; padding: 18px 22px; border: 0; border-inline-start: 3px solid #81858b; background: #17191b; color: #b9bcc1; font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
+.toolkit-quote blockquote p { margin: 0; }
+.toolkit-quote blockquote strong { color: var(--ink); }
+.toolkit-quote blockquote a { color: #c5c8cd; text-decoration: underline; text-underline-offset: .2em; }
 .feature-bottom { margin-top: auto; padding-top: 22px; color: #aeb5ae; }
 .feature-bottom span { color: var(--accent); font-size: var(--font-step-2); line-height: .6; }
-.compatibility { padding: 0 0 112px; }
+.compatibility { padding: 0 0 112px; scroll-margin-top: 32px; }
 .compatibility-inner { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); align-items: start; gap: 65px; padding-top: 55px; }
 .compatibility-copy p { color: #aeb5ae; font-size: var(--font-base); line-height: 1.75; margin: 18px 0 0; }
 .compatibility-copy .text-link { color: var(--green); margin-top: 28px; }
