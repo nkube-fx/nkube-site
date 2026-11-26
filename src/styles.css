@@ -1,5 +1,21 @@
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
+@font-face {
+  font-family: 'Nkube Terminal Mono';
+  src: url('../assets/fonts/jetbrains-mono-nerd-regular.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Nkube Terminal Mono';
+  src: url('../assets/fonts/jetbrains-mono-nerd-bold.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root { color-scheme: dark; --ink: #eceee8; --muted: #a4a8a2; --green: #00df83; --bg: #111311; --line: #343b36; --mono: 'JetBrains Mono', monospace; --sans: 'JetBrains Mono', monospace; --font-base: 16px; --font-step-2: 26px; --font-step-3: 42px; --font-step-4: 68px; --font-step-5: 110px; scroll-behavior: smooth; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); }

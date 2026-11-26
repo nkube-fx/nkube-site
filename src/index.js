@@ -92,7 +92,7 @@ const demoPlayer = AsciinemaPlayer.create(demoCastUrl, recordingPlayer, {
   loop: false,
   startAt: 15,
   fit: 'width',
-  terminalFontFamily: "'JetBrains Mono', monospace",
+  terminalFontFamily: "'Nkube Terminal Mono', 'JetBrains Mono', monospace",
 });
 demoPlayer.addEventListener('ended', async () => {
   await demoPlayer.seek(15);
