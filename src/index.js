@@ -5,6 +5,7 @@ import { marked } from 'marked';
 import { createIcons, ArrowRight, ArrowUpRight, Check, Copy, Hexagon } from 'lucide';
 import content from 'bundle-text:./content/home.md';
 import demoCastUrl from 'url:../assets/demo.cast';
+import debugDemoCastUrl from 'url:../assets/debug-demo.cast';
 
 const sections = {};
 let currentSection;
@@ -72,7 +73,14 @@ document.querySelector('#app').innerHTML = `
       <div class="terminal" aria-label="Example of the planned Nkube workflow"><div class="terminal-header"><div class="terminal-dots"><span></span><span></span><span></span></div><span>YOUR PROJECT / TERMINAL</span><span>EXAMPLE</span></div><div class="terminal-body"><div class="terminal-comment"># A simpler path to Kubernetes</div>${exampleLines}<div class="terminal-caption">// A glimpse of the workflow we're building.</div></div><button class="copy-button" type="button" title="Copy example commands" aria-label="Copy example commands"><i data-lucide="copy"></i></button></div>
     </div></section>
 
-    <section class="roadmap shell" id="roadmap"><div class="section-heading"><span>04 / WHAT'S NEXT</span><span class="heading-rule"></span><span>THE ROAD TO PREVIEW</span></div><div class="roadmap-intro markdown">${render('roadmap-intro')}</div><div class="roadmap-grid">
+    <section class="debug-demo shell" id="debug-demo"><div class="section-heading"><span>04 / INTERACTIVE DEBUG DEMO</span><span class="heading-rule"></span><span>AND THE MAGIC</span></div>
+      <div class="debug-demo-inner">
+        <div class="recording"><div class="recording-header"><span>NKUBE / DEBUG SESSION</span><span>ASCIINEMA</span></div><div id="asciinema-player-debug"></div></div>
+        <div class="debug-demo-copy"><div class="markdown">${render('debug-demo')}</div><a class="text-link" href="https://asciinema.org/a/bHinhGCrCp4hLQxs" target="_blank" rel="noopener noreferrer">Open recording on asciinema <i data-lucide="arrow-up-right"></i></a></div>
+      </div>
+    </section>
+
+    <section class="roadmap shell" id="roadmap"><div class="section-heading"><span>05 / WHAT'S NEXT</span><span class="heading-rule"></span><span>THE ROAD TO PREVIEW</span></div><div class="roadmap-intro markdown">${render('roadmap-intro')}</div><div class="roadmap-grid">
       <article class="roadmap-item"><span class="roadmap-number">01</span><span class="roadmap-time">DAYS 01—30</span><div class="markdown">${render('foundation')}</div></article>
       <article class="roadmap-item"><span class="roadmap-number">02</span><span class="roadmap-time">DAYS 31—60</span><div class="markdown">${render('project-to-cluster')}</div></article>
       <article class="roadmap-item"><span class="roadmap-number">03</span><span class="roadmap-time">DAYS 61—90</span><div class="markdown">${render('debug-slice')}</div></article>
@@ -98,6 +106,24 @@ demoPlayer.addEventListener('ended', async () => {
   await demoPlayer.seek(15);
   await demoPlayer.play();
 });
+
+const debugDemoSection = document.querySelector('#debug-demo');
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const debugDemoPlayer = AsciinemaPlayer.create(debugDemoCastUrl, document.querySelector('#asciinema-player-debug'), {
+  autoplay: false,
+  loop: true,
+  fit: 'width',
+  terminalFontFamily: "'Nkube Terminal Mono', 'JetBrains Mono', monospace",
+});
+if (!reduceMotion && 'IntersectionObserver' in window) {
+  const observer = new IntersectionObserver((entries) => {
+    if (entries.some((entry) => entry.isIntersecting)) {
+      debugDemoPlayer.play();
+      observer.disconnect();
+    }
+  }, { threshold: 0.3 });
+  observer.observe(debugDemoSection);
+}
 
 const copyButton = document.querySelector('.copy-button');
 copyButton.addEventListener('click', async () => {

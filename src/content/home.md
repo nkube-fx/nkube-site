@@ -71,6 +71,14 @@ nkube test
 nkube debug
 ```
 
+## debug-demo
+
+### Interactive debug
+
+**Attach a .NET debugger to a running Pod in seconds.**
+Most Kubernetes debugging workflows force a trade-off: either bake debug tools into your production images or manually wire up port-forwards, PIDs, and vsdbg sockets. In this proof-of-concept recording, Nkube spins up an isolated debug session using an ephemeral sidecar container, hits a breakpoint inside Program.cs, steps over execution (next), and inspects live local variables over the Debug Adapter Protocol (DAP) — leaving the original workload untouched.
+
+
 ## roadmap-intro
 
 ### Small steps. Big picture.
