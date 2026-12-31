@@ -1,118 +1,369 @@
-# Task: Migrate the existing Nkube website to Parcel 3
+# Task: Migrate nkube-site to static HTML generation with Parcel 3
 
-You are working inside the existing repository: https://github.com/nkube-fx/nkube-site.
+You are working in https://github.com/nkube-fx/nkube-site on the branch `fate/parcel3-migration`.
 
-You are a senior front-end develop and site-builder, plan and implement the migration works. 
+## Goal
 
-## Objective
+Today `src/index.js` parses `home.md` in the browser and writes the whole page into `<div id="app">`. The published `index.html` has an empty body, so crawlers that do not run JavaScript see no content.
 
-Refactor the **entire existing website** to use **Parcel 3 as its single static-site build system**, including the landing page and any content already present. This is an **in-place migration**, not a greenfield rewrite or a new documentation site.
+After this task, Parcel 3 compiles `src/content/Home.md` into a complete `dist/index.html` at build time. The page must look and behave exactly as it does now.
 
-**Scope is strictly limited to content and features already committed to this repository.** Do not invent documentation, CLI reference pages, features, product claims, roadmap items, or new navigation sections. Preserve the site's current identity, content, styling, assets, behavior, and public URLs wherever possible. The central goal is to replace browser-time JavaScript content insertion with build-time Markdown-to-HTML generation.
+This is an in-place migration of one page. The approach below was tested against this repository on 2026-12-31 with `parcel@3.0.0-alpha.6`. The result matched the Parcel 2 page pixel for pixel at three widths. **Follow the approach as written. Do not research alternatives.**
 
-## Phase 0: Mandatory repository audit (before editing)
+## Fixed decisions
 
-1. Inspect `README.md`, `SITE.md`, `package.json`, lockfile, `.gitignore`, `src/`, `assets/`, and every existing workflow under `.github/workflows/`.
-2. Inventory all HTML, Markdown, CSS, JavaScript, images, fonts, routes, links, and deployment settings actually present.
-3. Identify the current framework/bundler, dependencies, entry points, output directory, site base URL, and GitHub Pages deployment method.
-4. **The current website already uses Pico CSS.** Inspect its actual integration (package dependency, imports/CDN, version, theme, overrides and components) and preserve it as a required part of the migration.
-5. Record the current URLs and page content as a migration baseline. Note any ambiguity or risk before modifying files.
-6. Check the official Parcel 3 documentation and npm registry for a **specific published Parcel 3 prerelease version** that supports native Markdown, HTML layouts, slots, and build-time macros. Use one exact, published version, not `next`, `latest`, `^`, `~`, or an unverified version string. Pin compatible `@parcel/*` packages to the same release family where applicable. If a compatible published set cannot be established, stop and report the blocker instead of silently using Parcel 2 or inventing versions.
+| Topic | Decision |
+| --- | --- |
+| Parcel version | `parcel@3.0.0-alpha.6`, exact. Not `next`, `latest`, `^` or `~`. |
+| Other `@parcel/*` packages | None. The Markdown and HTML transformers are inside the `parcel` binary. `@parcel/transformer-markdown` is a name used in `.parcelrc`. It does not exist on npm, so do not install it. |
+| Page shell | `src/layout.html` |
+| Page content | `src/content/Home.md`, Markdown with embedded HTML |
+| Icons | Static SVG files in `src/content/icons/`, inserted with `<parcel:include>` |
+| Pico CSS and asciinema-player | Keep both, at the versions already in the lockfile |
+| `lucide`, `marked`, `@parcel/transformer-inline-string` | Remove |
+| Build-time macros, custom plugins | None needed |
+| `--public-url ./` | Keep. It works at `https://nkube.net/` and at `https://nkube-fx.github.io/nkube-site/`. |
+| `.github/workflows/pages.yml` | No change needed |
 
-## Target structure and content ownership (explicit user decision)
+## Out of scope
 
-```text
-src/
-  layout.html             # shared page shell and Pico CSS integration
-  content/
-    Home.md               # existing homepage content, including embedded HTML where needed
-    ...                   # existing content-local icons, if any
-  styles/                 # existing custom styles, adjusted only as needed
-assets/                   # existing root-level shared assets, kept in place
+- New pages, sections, navigation items, features or product claims
+- Any change to wording, metadata, visual design or heading levels
+- `robots.txt`, `sitemap.xml`, analytics, self-hosting the Google font
+- `README.md`, unused files in `assets/`, the contents of `assets/`
+- Other frameworks, site generators or Markdown renderers
+
+If you notice a problem in one of these areas, write it in the final report. Do not fix it.
+
+## Rules
+
+- Work through the phases in order. Commit at the end of phases 1, 2 and 3.
+- Do not push to `main` and do not merge. A push to `main` deploys the live site.
+- If a step fails twice, stop. Report the command, its output and what you tried. Do not switch to another Parcel version or to Parcel 2.
+- If you did not run a check, do not report it as passed.
+
+---
+
+## Phase 0: Record the baseline
+
+1. Verify that the branch is `fate/parcel3-migration` and the working tree is clean.
+2. Build the current site and keep the result outside the repository:
+
+   ```sh
+   npm ci
+   npm run build
+   mkdir -p ../nkube-baseline
+   cp -r dist/. ../nkube-baseline/
+   ```
+
+**Done when:** `../nkube-baseline/index.html` exists and its body contains only `<div id=app></div>`.
+
+## Phase 1: Dependencies and configuration
+
+1. Change the packages. **Do not delete or regenerate `package-lock.json` from scratch.** Doing so moves `asciinema-player` from 3.18.1 to 3.19.0, which changes the player's markup and size.
+
+   ```sh
+   npm uninstall lucide marked @parcel/transformer-inline-string
+   npm install --save-dev --save-exact parcel@3.0.0-alpha.6
+   ```
+
+2. Set the scripts in `package.json`:
+
+   ```json
+   "scripts": {
+     "start": "parcel serve src/content/Home.md --host 0.0.0.0",
+     "prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+     "build": "parcel build src/content/Home.md --public-url ./ && node -e \"const fs = require('node:fs'); fs.copyFileSync('assets/social-preview.jpg', 'dist/social-preview.jpg'); fs.mkdirSync('dist/fonts', { recursive: true }); fs.copyFileSync('assets/fonts/LICENSE.txt', 'dist/fonts/LICENSE.txt')\""
+   }
+   ```
+
+   - Parcel 3 needs an explicit `serve` command.
+   - `prebuild` is required. `parcel serve` also writes to `dist/`, and Parcel does not remove old files.
+   - The copy step stays. The social metadata uses the fixed URL `https://nkube.net/social-preview.jpg`.
+
+3. Create `.parcelrc`:
+
+   ```json
+   {
+     "extends": "@parcel/config-default",
+     "transformers": {
+       "*.md": [
+         {
+           "plugin": "@parcel/transformer-markdown",
+           "config": { "layout": "src/layout.html" }
+         }
+       ]
+     },
+     "namers": [
+       {
+         "plugin": "@parcel/namer-default",
+         "config": {
+           "rules": { "src/content/Home.md": "index.html" }
+         }
+       }
+     ]
+   }
+   ```
+
+   Do not enable `gfm`, `toc`, `anchors`, `title` or `description`. The page does not need them, and `anchors` changes the headings.
+
+4. Remove the `.parcel-cache/` line from `.gitignore`. Parcel 3 has no disk cache.
+
+**Done when:** `npx parcel --version` prints `3.0.0-alpha.6`, and `package-lock.json` still has `asciinema-player` 3.18.1 and `@picocss/pico` 2.1.1. The build does not work yet. That is expected.
+
+## Phase 2: Layout, content and script
+
+### 2.1 `src/layout.html`
+
+Run `git mv src/index.html src/layout.html`. Keep the whole `<head>` as it is, with two changes:
+
+1. Replace the single stylesheet link with these three, **in this order**:
+
+   ```html
+   <link rel="stylesheet" href="npm:@picocss/pico/css/pico.min.css">
+   <link rel="stylesheet" href="npm:asciinema-player/dist/bundle/asciinema-player.css">
+   <link rel="stylesheet" href="./styles.css">
+   ```
+
+   Do not import Pico or the player CSS from JavaScript any more. Parcel 3 places imported CSS after `styles.css`, and then Pico overrides the site's own styles.
+
+2. Put the slot inside the existing wrapper:
+
+   ```html
+   <div id="app"><parcel:slot></parcel:slot></div>
+   ```
+
+   **Keep `<div id="app">`.** Without it, Pico's `body > header`, `body > main` and `body > footer` rules apply and add padding.
+
+### 2.2 `src/content/icons/`
+
+Create `hexagon.svg`, `arrow-right.svg`, `arrow-up-right.svg`, `copy.svg` and `check.svg`. Use this wrapper, with the file name in the class:
+
+```html
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-NAME">SHAPES</svg>
 ```
 
-- `src/layout.html` owns the common HTML document shell, head metadata defaults, Pico CSS imports, and `<parcel:slot></parcel:slot>` for compiled page content.
-- `src/content/Home.md` owns the **actual homepage content**. Move existing homepage content into this Markdown file without rewriting its wording or removing its embedded HTML, icons, or sections. Do not split the content into JavaScript string templates.
-- Existing icons that belong with the content may live under `src/content/`; do not move root-level `assets/` items unnecessarily.
-- Keep `assets/` at the repository root and ensure its existing images/fonts/icons can be referenced from both Markdown and layout using Parcel-resolved URLs or an explicitly tested static-copy mechanism where needed. Preserve public URLs where possible.
-- The final production output must contain complete rendered HTML content. **Do not fetch Markdown in the browser, parse Markdown at runtime, or inject page sections with JavaScript.** Retain browser JavaScript only for genuinely interactive existing features.
-- The source Markdown may contain semantic inline HTML for existing complex content, provided Parcel's native Markdown pipeline renders it correctly and the result remains accessible.
-- Preserve the existing public homepage route even if the source entry is `src/content/Home.md`; verify the actual output path instead of assuming Parcel automatically maps `Home.md` to `/`.
+| NAME | SHAPES |
+| --- | --- |
+| `hexagon` | `<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>` |
+| `arrow-right` | `<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>` |
+| `arrow-up-right` | `<path d="M7 7h10v10"/><path d="M7 17 17 7"/>` |
+| `copy` | `<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>` |
+| `check` | `<path d="M20 6 9 17l-5-5"/>` |
 
-## Mandatory focused spike before full migration
+### 2.3 `src/content/Home.md`
 
-If native Parcel 3 behavior is uncertain, create a **small isolated spike** before editing the production page. It must demonstrate:
+Rename the file in two steps, because a case-only rename can be lost on Windows and macOS:
 
-1. A minimal `src/layout.html` with a `<parcel:slot>` and the existing Pico CSS styling approach.
-2. `src/content/Home.md` (or a temporary representative copy) with Markdown headings, embedded HTML, and one existing icon.
-3. A reference to a real asset under root `assets/`, including correct emitted URL and GitHub Pages base-path behavior.
-4. A build producing complete static HTML with the content already present, with no runtime Markdown fetch or DOM insertion.
-5. Correct homepage output routing and working CSS/image URLs.
+```sh
+git mv src/content/home.md src/content/home.tmp.md
+git mv src/content/home.tmp.md src/content/Home.md
+```
 
-Record exact Parcel 3 versions, commands, observed output, and limitations. Remove temporary spike files after incorporating the proven approach. If the spike exposes a blocker, explain it and propose the smallest compatible adjustment before proceeding. Do not silently add a second Markdown renderer or site generator.
+Build the new content from two sources: the HTML template string assigned to `innerHTML` in `src/index.js`, and the sections of the old `home.md`.
 
-## Architecture constraints
+1. Start with the HTML from the template string. Keep every element, class, id, attribute and text.
+2. Replace each `${render('NAME')}` with the Markdown under `## NAME`. Leave out the `## NAME` line itself, because it was only a marker. Put one blank line before and one after the Markdown.
+3. Replace each `<i data-lucide="NAME"></i>` with `<parcel:include src="icons/NAME.svg"></parcel:include>`.
+4. In the hero section, write the heading as `<h1 id="hero-title">Nkube</h1>` instead of `# Nkube`. The section's `aria-labelledby` needs this id, which the old script added at runtime.
+5. Replace `${exampleLines}` with static HTML. The `data-command` attributes are what the copy button reads:
 
-- Parcel 3 is the only site builder/bundler. Do not add Astro, Eleventy, Docusaurus, MkDocs, Next.js, React, Vue, or a parallel static-site generator.
-- Prefer native Parcel 3 Markdown transformation, HTML layouts, named slots, includes, and build-time macros when they genuinely simplify existing code.
-- Use semantic, accessible HTML and preserve the current visual design and responsive behavior.
-- Prefer build-time HTML over runtime JavaScript. Keep JavaScript only where existing behavior requires it.
-- Apply the explicitly requested `src/layout.html` and `src/content/Home.md` structure, while otherwise keeping the repository close to its current organization. Do not create `src/docs/`, `getting-started.md`, `cli/`, `architecture/`, or sample content unless an equivalent page already exists and is being migrated.
-- Do not rewrite project messaging, roadmap, feature descriptions, or README claims.
-- **Pico CSS is the existing styling foundation and must remain so.** Preserve its current version where compatible, existing theme, semantic markup, custom CSS overrides and responsive behavior. Integrate Pico CSS into the Parcel 3 asset pipeline using the existing dependency/import approach where practical; do not redesign or replace it with another CSS framework.
-- Avoid unnecessary custom plugins, scripts, and dependencies. Use a small build-time macro only if native Parcel functionality cannot meet an actual existing requirement.
+   ```html
+   <div><span class="prompt">$</span> <span data-command>cd MyApi</span></div><div><span class="prompt">$</span> <span data-command>nkube deploy</span></div><div><span class="prompt">$</span> <span data-command>nkube test</span></div><div><span class="prompt">$</span> <span data-command>nkube debug</span><span class="cursor"></span></div>
+   ```
 
-## Implementation
+6. Put both icons in the copy button, first `icons/copy.svg`, then `icons/check.svg`.
 
-### Package and dependency management
+Markdown rules that matter here:
 
-- Update the existing `package.json` rather than replacing it.
-- Pin `parcel` to the exact verified Parcel 3 version and pin any required compatible Parcel packages exactly.
-- Preserve Pico CSS as an existing required dependency (or existing vendored asset) and preserve other necessary dependencies; remove obsolete tooling only after confirming it is no longer used.
-- Regenerate and commit `package-lock.json` using npm. Verify `npm ci` from a clean state.
-- Keep or adapt existing `dev` and `build` scripts to the real entry points found during the audit; do not assume `src/docs/**/*.md` exists.
+- **Start every line at column 0.** After a blank line, four or more spaces turn HTML into a code block.
+- Put a blank line between Markdown and the HTML around it. Without the blank line, Markdown stays plain text.
+- Use `<parcel:include>` only inside another HTML element. On its own, Markdown treats it as text.
 
-### Content, layouts, and assets
+Example of the result:
 
-- Make `src/content/Home.md` the source of truth for homepage content and render it at build time through `src/layout.html`. Migrate any other existing content pages similarly when appropriate; do not invent pages.
-- Where Markdown is used, configure `@parcel/transformer-markdown` in `.parcelrc` with a real layout path and appropriate options such as `gfm`, `toc`, `anchors`, `title`, and `description` only when useful for the existing pages.
-- Use `<parcel:slot></parcel:slot>` for Markdown content and `<parcel:slot name="toc"></parcel:slot>` only where a table of contents is actually needed.
-- Use the shared `src/layout.html` and native Parcel slots/includes without changing the rendered appearance or document semantics. Remove the old browser-side JavaScript Markdown renderer and content-injection path once equivalent static output is verified.
-- Preserve the existing Pico CSS integration, styles and theme; ensure Parcel 3 bundles or references the CSS correctly without duplicate imports or broken paths. Preserve asset references, image alt text, metadata, favicon, canonical URLs (if present), and any SEO/social metadata already configured.
-- Preserve all existing internal and external links; update source links only as needed for correct Parcel output.
-- Generate navigation from the **existing** site structure. Do not invent pages or rely on unspecified filesystem ordering; preserve current labels and order.
+```md
+<div class="feature-wrap"><div class="feature-label">01 / SHIP</div><article class="feature feature-orange"><div class="feature-top"><span>01</span><span>↗</span></div><div class="markdown">
 
-### Routing and GitHub Pages
+### /deploy
 
-- Inspect the existing GitHub Pages workflow and deployment URL/base path before changing build flags.
-- Preserve the site's currently published URL structure where feasible, including deep links and trailing-slash behavior.
-- Configure Parcel's output paths and `--public-url` for the actual deployment target, not an assumed `/nkube-site/` path.
-- Reuse the existing GitHub Actions deployment approach where possible. If using `actions/upload-pages-artifact` and `actions/deploy-pages`, retain appropriate permissions and concurrency settings.
-- Use `npm ci` in CI, run the production build, and deploy only the verified output directory.
+Go from an ASP.NET Core project to a development deployment with a workflow built for .NET.
 
-## Validation (required)
+`Build` `Containerize` `Deploy`
 
-1. `npm ci` succeeds from the committed lockfile.
-2. `npm run build` succeeds using the exact pinned Parcel 3 version.
-3. `npm run dev` serves every existing page and asset correctly.
-4. Verify generated HTML, CSS, and JavaScript paths, including GitHub Pages base-path behavior. Inspect emitted homepage HTML to prove that the Markdown content is already embedded at build time.
-5. Test all existing internal navigation links and direct access to existing routes.
-6. Compare the pre- and post-migration landing page and other existing pages at desktop and mobile widths, specifically checking Pico CSS typography, spacing, colors, components, responsive behavior and custom overrides. Fix visible regressions.
-7. Verify headings, accessibility landmarks, image alt text, page titles, and existing metadata.
-8. Confirm that no existing content, feature, or asset was unintentionally removed and that no browser-time Markdown renderer or content-injection JavaScript remains.
-9. Check the GitHub Actions workflow configuration; if deployment cannot be run locally, state that explicitly rather than claiming deployment succeeded.
-10. Do not claim tests passed unless they were actually executed; record exact commands and results.
+</div><div class="feature-bottom">PROJECT → CLUSTER <span>+</span></div></article></div>
+```
 
-## Deliverables
+### 2.4 `src/index.js`
 
-- Updated existing repository files with the migration implemented.
-- Exact pinned Parcel 3 dependency versions and updated lockfile.
-- Minimal `.parcelrc` and layout/macro files only where required by existing content.
-- Updated GitHub Pages workflow only if necessary.
-- Brief migration report containing: focused spike findings (if performed); audited baseline; files changed/removed; dependencies added/removed; URL and visual compatibility notes; commands executed and outcomes; unresolved issues and any required manual checks.
+Keep only the interactive parts:
 
-## Acceptance criteria
+- **Imports:** keep `asciinema-player` and the two `url:../assets/*.cast` imports. Remove both CSS imports and the `marked`, `lucide` and `bundle-text:` imports.
+- **Players:** keep both `AsciinemaPlayer.create` blocks unchanged, including `startAt: 15`, the replay on `ended`, the reduced-motion checks and the `IntersectionObserver`.
+- **Page rendering:** delete all of it, including `createIcons` and the line that sets the `hero-title` id.
+- **Copy button:** replace it with this:
 
-The current Pico CSS-based Nkube website looks and behaves as it did before the migration, all currently published content remains available, the build is reproducible with a verified exact Parcel 3 version, and GitHub Pages deployment remains correctly configured. No speculative documentation or future product functionality is added.
+  ```js
+  const copyButton = document.querySelector('.copy-button');
+  const commands = [...document.querySelectorAll('[data-command]')].map((element) => element.textContent).join('\n');
+  copyButton.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(commands);
+      copyButton.dataset.copied = '';
+      copyButton.setAttribute('aria-label', 'Commands copied');
+      setTimeout(() => {
+        delete copyButton.dataset.copied;
+        copyButton.setAttribute('aria-label', 'Copy example commands');
+      }, 2000);
+    } catch {
+      copyButton.setAttribute('aria-label', 'Unable to copy commands');
+    }
+  });
+  ```
 
-**Work incrementally. Audit first, migrate second, validate third. If the repository reality contradicts an assumption in this prompt, follow the repository and explain the deviation.**
+### 2.5 `src/styles.css`
+
+Leave the file in place. Add one line before `@keyframes blink`:
+
+```css
+.copy-button .lucide-check, .copy-button[data-copied] .lucide-copy { display: none; }.copy-button[data-copied] .lucide-check { display: block; }
+```
+
+**Done when:** `npm run build` succeeds and `dist/index.html` contains the text `From your project to your cluster.`
+
+## Phase 3: Documentation
+
+Update `SITE.md` only where it is now wrong:
+
+- The content is in `src/content/Home.md`, and the page shell and metadata are in `src/layout.html`.
+- The content is compiled at build time. Level-two headings no longer mark sections.
+- State the three Markdown rules from section 2.3.
+- To change the terminal example, edit the `data-command` lines.
+- Parcel is pinned to an exact alpha version. Upgrade it on purpose, and compare the page before and after.
+
+Keep the GitHub Pages section.
+
+## Phase 4: Verification
+
+Run every check on a clean install and record the result.
+
+1. `rm -rf node_modules && npm ci && npm run build` succeeds.
+2. The static output is complete. This command must print `static output OK`:
+
+   ```sh
+   node -e "
+   const h = require('node:fs').readFileSync('dist/index.html', 'utf8');
+   const count = (re) => (h.match(re) || []).length;
+   const css = [...h.matchAll(/<link rel=\"?stylesheet\"? href=\"?([^\" >]+)/g)].map((m) => m[1].split('-')[0]);
+   const a = require('node:assert');
+   a.equal(count(/<h1[ >]/g), 1); a.equal(count(/<h3[ >]/g), 12);
+   a.equal(count(/<svg/g), 11); a.equal(count(/data-command/g), 4);
+   a.deepEqual(css, ['pico', 'asciinema', 'styles']);
+   a.ok(!/parcel:|data-lucide|<pre/.test(h)); a.ok(/id=\"?app\"?/.test(h));
+   a.ok(h.includes('https://nkube.net/social-preview.jpg'));
+   a.ok(require('node:fs').existsSync('dist/social-preview.jpg'));
+   console.log('static output OK');
+   "
+   ```
+
+3. `git grep -nE "marked|lucide'|innerHTML|bundle-text" -- src` finds nothing.
+4. The page matches the baseline in a browser. Save the script from the appendix **outside the repository**, then run it as described there. It must print `PASS`.
+5. `npm start` serves the full page at `http://localhost:1234/`. Afterwards run `npm run build` again, because the dev server overwrites `dist/`.
+6. `git status` shows no temporary files, and `git diff origin/main -- .github/workflows assets README.md` is empty.
+
+If you cannot run a browser, skip check 4, say so clearly, and list it as a required manual check. Do not claim that the page looks the same.
+
+## Final report
+
+Keep it short:
+
+- Result of each verification check, with the command
+- Files added, changed and removed
+- Deviations from this prompt, and why
+- Problems noticed but not fixed
+- Reminder: the GitHub Pages deployment has not been tested, because it only runs after a merge to `main`
+
+---
+
+## Appendix: browser comparison
+
+It compares text, element geometry, key styles, copy button and full-page pixels at three widths. The new build is served from a subfolder, which also tests the GitHub Pages path.
+
+```sh
+mkdir -p ../nkube-verify && cd ../nkube-verify
+npm init -y && npm install playwright && npx playwright install chromium
+# save the script below as compare.mjs in this folder
+node compare.mjs ../nkube-baseline ../nkube-site/dist
+```
+
+If Chromium is already installed, skip the browser download and set `CHROME_PATH`.
+
+```js
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const [oldDir, newDir] = process.argv.slice(2).map((dir) => path.resolve(dir));
+const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2', '.png': 'image/png', '.ico': 'image/x-icon' };
+const server = http.createServer((req, res) => {
+  const [, side, rest] = new URL(req.url, 'http://x').pathname.match(/^\/(old|new\/nkube-site)\/(.*)$/) || [];
+  const file = side && path.join(side === 'old' ? oldDir : newDir, rest || 'index.html');
+  if (!file || !fs.existsSync(file)) return res.writeHead(404).end();
+  res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+}).listen(0);
+const base = `http://localhost:${server.address().port}`;
+const urls = { old: `${base}/old/`, new: `${base}/new/nkube-site/` };
+
+const snapshot = () => {
+  const props = ['display', 'color', 'backgroundColor', 'fontSize', 'fontWeight', 'lineHeight', 'marginTop', 'marginBottom', 'paddingTop', 'paddingLeft'];
+  const players = '#asciinema-player, #asciinema-player-debug';
+  const elements = [...document.querySelectorAll('body *')]
+    .filter((el) => !el.matches('script, #app, [data-command], .lucide-check, svg *') && !el.closest(players))
+    .map((el) => {
+      const box = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return [el.tagName.toLowerCase(), [...el.classList].sort().join('.'), el.id,
+        ...[box.x, box.y + scrollY, box.width, box.height].map(Math.round), ...props.map((prop) => style[prop])].join('|');
+    });
+  const body = document.body.cloneNode(true);
+  body.querySelectorAll(`script, ${players}`).forEach((el) => el.remove());
+  return { elements, text: body.textContent.replace(/\s+/g, '') };
+};
+
+const failures = [];
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+for (const width of [1440, 800, 390]) {
+  const result = {};
+  for (const side of ['old', 'new']) {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] });
+    const page = await context.newPage();
+    page.on('pageerror', (error) => failures.push(`${width} ${side}: ${error.message}`));
+    page.on('response', (res) => res.status() >= 400 && res.url().startsWith(base) && failures.push(`${width} ${side}: ${res.status()} ${res.url()}`));
+    await page.goto(urls[side]);
+    await page.waitForSelector('#asciinema-player-debug .ap-player');
+    await page.waitForTimeout(1500);
+    result[side] = await page.evaluate(snapshot);
+    result[side].pixels = await page.screenshot({ fullPage: true, path: `${side}-${width}.png` });
+    await page.click('.copy-button');
+    await page.waitForTimeout(100);
+    result[side].copied = await page.evaluate(() => navigator.clipboard.readText());
+    await context.close();
+  }
+  const { old: a, new: b } = result;
+  if (a.text !== b.text) failures.push(`${width}: text differs`);
+  if (a.copied !== b.copied) failures.push(`${width}: copied commands differ`);
+  if (a.elements.length !== b.elements.length) failures.push(`${width}: ${a.elements.length} elements before, ${b.elements.length} after`);
+  const index = a.elements.findIndex((line, i) => line !== b.elements[i]);
+  if (index >= 0) failures.push(`${width}: first difference\n  old ${a.elements[index]}\n  new ${b.elements[index]}`);
+  if (!a.pixels.equals(b.pixels)) failures.push(`${width}: screenshots differ, see old-${width}.png and new-${width}.png`);
+}
+const noScript = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
+await noScript.goto(urls.new);
+if (!(await noScript.innerText('main')).includes('From your project to your cluster.')) failures.push('content is missing without JavaScript');
+await browser.close();
+server.close();
+console.log(failures.length ? `FAIL\n${failures.join('\n')}` : 'PASS');
+process.exitCode = failures.length ? 1 : 0;
+```
