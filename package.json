@@ -3,17 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "start": "parcel src/index.html --host 0.0.0.0",
-    "build": "parcel build src/index.html --public-url ./ && node -e \"const fs = require('node:fs'); fs.copyFileSync('assets/social-preview.jpg', 'dist/social-preview.jpg'); fs.mkdirSync('dist/fonts', { recursive: true }); fs.copyFileSync('assets/fonts/LICENSE.txt', 'dist/fonts/LICENSE.txt')\""
+    "start": "parcel serve src/content/Home.md --host 0.0.0.0",
+    "prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "parcel build src/content/Home.md --public-url ./ && node -e \"const fs = require('node:fs'); fs.copyFileSync('assets/social-preview.jpg', 'dist/social-preview.jpg'); fs.mkdirSync('dist/fonts', { recursive: true }); fs.copyFileSync('assets/fonts/LICENSE.txt', 'dist/fonts/LICENSE.txt')\""
   },
   "dependencies": {
-    "@picocss/pico": "^2.1.1",
-    "lucide": "^0.468.0",
-    "marked": "^15.0.0"
+    "@picocss/pico": "^2.1.1"
   },
   "devDependencies": {
-    "@parcel/transformer-inline-string": "^2.16.4",
     "asciinema-player": "^3.18.1",
-    "parcel": "^2.13.3"
+    "parcel": "3.0.0-alpha.6"
   }
 }
